@@ -1,0 +1,20 @@
+; Address | word   | manual encoding (opcode, operands/target)
+00 101000 ; LDI r1, 0
+01 102012 ; LDI r2, 18
+02 103020 ; LDI r3, 0x20
+03 104001 ; LDI r4, 1
+04 115300 ; LOAD r5, r3, 0
+05 116301 ; LOAD r6, r3, 1
+06 117302 ; LOAD r7, r3, 2
+07 118100 ; LOAD r8, r1, 0
+08 15850d ; BNE r8, r5, 0x0d
+09 118101 ; LOAD r8, r1, 1
+0a 15860d ; BNE r8, r6, 0x0d
+0b 118102 ; LOAD r8, r1, 2
+0c 148710 ; BEQ r8, r7, 0x10
+0d 011140 ; ADD r1, r1, r4
+0e 151207 ; BNE r1, r2, 0x07
+0f 101fff ; LDI r1, -1
+10 109030 ; LDI r9, 0x30
+11 120910 ; STORE r1, r9, 0
+12 160000 ; HALT

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoC Рыбина — интерактивная симуляция</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#101921;color:#e8f3ea}
+main{max-width:780px;margin:6vh auto;padding:0 20px}
+h1{font-size:clamp(2rem,6vw,3.8rem);line-height:1.04;margin:0 0 .4em}
+header p,#activity,.hint{color:#b4c6c3}
+nav,.controls{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+button,input{font:inherit;border:1px solid #678477;border-radius:6px;padding:.65rem .95rem;background:#1f3135;color:inherit}
+button{cursor:pointer}button[aria-pressed=true],button:hover{background:#a6e6b6;color:#102619}
+.screen{background:#182d2b;padding:24px;border:1px solid #43645b;border-radius:12px}
+.pet-layout{display:grid;grid-template-columns: minmax(150px,250px) 1fr;gap:28px;align-items:center}
+canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:#142421;border:8px solid #11201e;box-sizing:border-box}
+label{display:block;margin:10px 0}meter{width:100%;height:1.1rem;accent-color:#a6e6b6}
+output{font:bold clamp(2.4rem,10vw,6rem)/1.1 ui-monospace,monospace;color:#c2f68a}
+#error{color:#ffa798;min-height:1.5em}
+#activity{font:14px ui-monospace,monospace}
+[hidden]{display:none}
+@media(max-width:500px){.pet-layout{grid-template-columns:1fr}.pet-layout canvas{max-width:230px}}
+</style>
+<main><header><p>ВС АСОИУ · Рыбин Матвей · ИУ5-51Б</p><h1>Пульт процессора</h1></header>
+<nav aria-label="Режим"><button data-mode="pet" aria-pressed="true">Питомец</button><button data-mode="rpn" aria-pressed="false">RPN-калькулятор</button></nav>
+<section id="pet" class="screen" aria-label="Питомец">
+<div class="pet-layout"><canvas id="matrix" width="80" height="80" aria-label="Матрица светодиодов 8 на 8"></canvas>
+<div><label>Сытость <b id="v0">—</b><meter id="m0" min="0" max="15"></meter></label>
+<label>Сон <b id="v1">—</b><meter id="m1" min="0" max="15"></meter></label>
+<label>Радость <b id="v2">—</b><meter id="m2" min="0" max="15"></meter></label></div></div>
+<div class="controls"><button data-key="1">1 · Покормить</button><button data-key="2">2 · Уложить спать</button><button data-key="3">3 · Поиграть</button></div>
+</section>
+<section id="rpn" class="screen" hidden aria-label="RPN-калькулятор">
+<output id="result">0</output><p>Глубина стека: <b id="depth">0</b></p>
+<form id="rpn-form"><label for="number">Число или выражение</label><input id="number" placeholder="7 3 − 2 +" autocomplete="off"><button type="submit">Выполнить</button></form>
+<div class="controls"><button data-key="+">+</button><button data-key="-">−</button><button data-key="clear">Очистить стек</button></div>
+<p class="hint">Ввод: −16384…16383. Сначала операнды, затем операция.</p></section>
+<p id="error" role="status"></p><p id="activity"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let mode='pet', pending=0, queue=Promise.resolve();
+const canvas=$('matrix'),ctx=canvas.getContext('2d');
+const errors={257:'Для операции нужны два числа.',258:'Стек заполнен.',259:'Переполнение 16-битного результата.',260:'Неизвестная операция.'};
+function show(row){
+  $('activity').textContent='RTL · PC '+row.pc.toString(16).padStart(2,'0')+'h · '+row.cycles+' тактов';
+  if(mode==='rpn'){
+    $('result').value=row.status<32768?row.status:row.status-65536;
+    if(row.aux<256)$('depth').textContent=row.aux;
+    $('error').textContent=errors[row.aux]||'';
+    return !(row.aux in errors);
+  }
+  for(let i=0;i<3;i++){const value=(row.status>>(4*i))&15;$('m'+i).value=value;$('v'+i).textContent=value+'/15';}
+  const bits=BigInt('0x'+row.pixels);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    ctx.fillStyle=((bits>>BigInt(8*y+x))&1n)?'#bcf778':'#254337';
+    ctx.fillRect(x*10+1,y*10+1,8,8);
+  }
+  return true;
+}
+async function request(path,token){
+  const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,token})});
+  const data=await res.json();
+  if(!res.ok)throw Error(data.error||'Ошибка симуляции');
+  return show(data);
+}
+function perform(action){
+  pending++;
+  queue=queue.then(async()=>{
+    try{await action();}catch(e){$('error').textContent=e.message;}finally{pending--;}
+  });
+}
+function select(next){perform(async()=>{
+  mode=next;$('error').textContent='';
+  $('depth').textContent='0';
+  for(const name of ['pet','rpn']){$(name).hidden=name!==mode;document.querySelector('[data-mode='+name+']').setAttribute('aria-pressed',name===mode);}
+  await request('/select');
+});}
+document.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>select(x.dataset.mode));
+const event=token=>perform(()=>request('/step',token));
+document.querySelectorAll('[data-key]').forEach(x=>x.onclick=()=>event(x.dataset.key));
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.repeat)return;
+  if(mode==='pet'&&/^[123]$/.test(e.key)){e.preventDefault();event(e.key);}
+});
+$('rpn-form').onsubmit=e=>{
+  e.preventDefault();
+  const tokens=$('number').value.trim().replaceAll('−','-').split(/\s+/).filter(Boolean);
+  if(!tokens.length)return;
+  if(!tokens.every(t=>/^[+-]$|^-?\d+$/.test(t))){$('error').textContent='Введите числа и знаки + или − через пробел.';return;}
+  perform(async()=>{for(const t of tokens){if(!await request('/step',t))return;}$('number').value='';});
+};
+select('pet');
+setInterval(()=>{if(mode==='pet'&&!pending)perform(()=>request('/step'));},100);
+</script></html>

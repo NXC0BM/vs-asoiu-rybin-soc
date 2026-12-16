@@ -1,0 +1,13 @@
+PASS assembler: 19 manual words identical, invalid operands rejected
+PASS ALU, STAT_DECAY 65536 vectors
+PASS pipeline run 1: 18 hits, 16 misses (8 conflicts), 12 ALU/fetch overlaps, 61 cycles
+PASS pipeline run 2: 18 hits, 16 misses (8 conflicts), 12 ALU/fetch overlaps, 61 cycles
+VCD info: dumpfile search.vcd opened for output.
+search case 0 index=0000 cycles=40
+search case 1 index=0011 cycles=161
+search case 2 index=ffff cycles=211
+search case 3 index=0000 cycles=40
+PASS search 104 cases
+Compiled ROM: PASS search 104 cases
+PASS RPN: 35 snapshots incl. underflow, overflow and clear
+PASS Pet: 3 actions, timer, animation, saturation and 32 sustained timer ticks

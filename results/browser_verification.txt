@@ -1,0 +1,3 @@
+PASS Microsoft Edge with real Icarus Verilog sessions.
+Keyboard keys 1, 2 and 3 refill respective stats. Timer decreases stats and the matrix reflects firmware output.
+RPN expression 7 3 - 2 + produced 6. Clear reset the depth to zero.
